@@ -1,0 +1,51 @@
+name: Build LARP (Vodka FG Fixes)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Windows Release Build (Vodka FG Patch)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: always
+      RUST_BACKTRACE: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Apply Vodka FG fixes patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat << 'EOF' | tr -d ' \t\r\n' | base64 -d | gunzip > vodka-fg.patch
+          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
+          EOF
+          git apply --check vodka-fg.patch
+          git apply vodka-fg.patch
+          rm -f vodka-fg.patch
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --locked --release -p larp
+
+      - name: Upload larp.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: larp-vodka-fg-windows
+          path: target/release/larp.exe
+          retention-days: 14
+          if-no-files-found: error
