@@ -1,0 +1,48 @@
+name: Publish Full Release (Vodka FG + Streamline)
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-vodka-fg.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  package-and-release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download patched larp.exe
+        run: |
+          mkdir -p built
+          gh run download 48947831728 -R "${{ github.repository }}" -n larp-vodka-fg-windows -D built
+
+      - name: Package LARP v1.3.1 Full + patched larp.exe + Streamline 2.14.16
+        run: |
+          curl -fSL -o larp-full.zip https://github.com/larpcity/larp/releases/download/v1.3.1/larp-v1.3.1-windows-FULL.zip
+          mkdir -p pkg sl_tmp
+          unzip -q larp-full.zip -d pkg
+          cp -f built/larp.exe pkg/Larp/bin/larp.exe
+
+          curl -fSL -o streamline.zip https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.14.16/streamline-sdk-v2.14.16.zip
+          unzip -q streamline.zip -d sl_tmp
+          mkdir -p pkg/Larp/bin/streamline
+          for f in sl.interposer.dll sl.common.dll sl.dlss_g.dll sl.reflex.dll sl.pcl.dll nvngx_dlssg.dll nvngx_dlss.license.txt reflex.license.txt license.txt 3rd-party-licenses.md; do
+            found=$(find sl_tmp -type f -name "$f" | head -n 1 || true)
+            [ -n "$found" ] && cp -f "$found" "pkg/Larp/bin/streamline/$f"
+          done
+
+          mkdir -p pkg/Larp/bin/dlss
+          [ -f pkg/Larp/bin/dlss/nvngx_dlss.dll ] || curl -fSL -o pkg/Larp/bin/dlss/nvngx_dlss.dll https://github.com/NVIDIA/DLSS/raw/9981c6350dc58c0ce21f024fd65e31e851c31689/lib/Windows_x86_64/rel/nvngx_dlss.dll
+          (cd pkg && zip -q -r ../larp-v1.3.1-vodka-fg-windows-FULL.zip .)
+
+      - name: Publish GitHub Release
+        run: |
+          gh release delete v1.3.1-vodka-fg -R "${{ github.repository }}" --yes --cleanup-tag || true
+          gh release create v1.3.1-vodka-fg larp-v1.3.1-vodka-fg-windows-FULL.zip \
+            -R "${{ github.repository }}" \
+            --title "LARP v1.3.1 + Vodka FG Fixes (Full Windows + Streamline)"
